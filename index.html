@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>健康面板洞察</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#f5f2ec;--paper:#fffcf8;--ink:#1a1614;--muted:#7a6f63;
+  --line:rgba(37,28,20,.12);--shadow:0 8px 32px rgba(52,37,24,.1);
+  --green:#2e7b64;--green-light:#eaf7f1;--green-fill:#3db88a;
+  --orange:#c45d2e;--orange-light:#fff1e6;--orange-fill:#e88a52;
+  --blue:#3b5ea8;--blue-light:#eef3ff;
+  --rx:22px;--rm:14px;
+  --serif:"Iowan Old Style","Palatino Linotype",Georgia,serif;
+  --sans:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.7;-webkit-font-smoothing:antialiased}
+.page{max-width:960px;margin:0 auto;padding:24px 20px 60px}
+
+/* ── Upload Overlay ── */
+.overlay{position:fixed;inset:0;background:rgba(245,242,236,.98);z-index:100;display:flex;align-items:center;justify-content:center;flex-direction:column}
+.overlay.hidden{display:none}
+.upload-box{text-align:center;max-width:520px;padding:40px 24px}
+.upload-box h1{font-family:var(--serif);font-size:28px;font-weight:700;margin-bottom:16px;letter-spacing:-.02em}
+.upload-box .desc{color:var(--muted);font-size:15px;line-height:1.8;margin-bottom:28px}
+.upload-box .desc em{font-style:normal;color:var(--ink);font-weight:500}
+
+/* Profile row */
+.profile-row{display:flex;gap:12px;justify-content:center;margin-bottom:24px;flex-wrap:wrap}
+.profile-row label{font-size:13px;color:var(--muted)}
+.profile-row select,.profile-row input{font-size:14px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--paper);font-family:var(--sans);width:120px}
+
+.btn-row{display:flex;gap:12px;justify-content:center}
+.btn-primary{border:0;border-radius:99px;padding:14px 36px;font-size:15px;font-weight:700;cursor:pointer;background:var(--orange);color:#fff;transition:.2s}
+.btn-primary:hover{background:#a84d26;transform:translateY(-1px)}
+.btn-ghost{border:2px solid var(--line);border-radius:99px;padding:12px 28px;font-size:15px;font-weight:600;cursor:pointer;background:transparent;color:var(--ink);transition:.2s}
+.btn-ghost:hover{border-color:var(--orange);color:var(--orange)}
+.upload-hint{margin-top:16px;font-size:12px;color:var(--muted)}
+input[type=file]{display:none}
+
+/* ── Hero ── */
+.hero{background:linear-gradient(135deg,#1a1614 0%,#2a2420 100%);border-radius:var(--rx);padding:32px;color:#fff;margin-bottom:16px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;top:-40%;right:-10%;width:50%;height:180%;background:radial-gradient(circle,rgba(196,93,46,.15),transparent 70%);pointer-events:none}
+.hero-inner{display:flex;gap:32px;align-items:stretch;position:relative;z-index:1}
+.hero-left{flex:1}
+.hero-left .eyebrow{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;opacity:.5;margin-bottom:8px}
+.hero-left h2{font-family:var(--serif);font-size:24px;font-weight:700;margin-bottom:8px}
+.hero-left .intro{font-size:14px;opacity:.75;line-height:1.7;margin-bottom:16px}
+.meta-tags{display:flex;gap:8px;flex-wrap:wrap}
+.meta-tag{font-size:11px;background:rgba(255,255,255,.08);padding:4px 10px;border-radius:99px;opacity:.7}
+
+/* Score card */
+.score-card{min-width:220px;text-align:center;display:flex;flex-direction:column;justify-content:center}
+.score-label{font-size:12px;opacity:.6;margin-bottom:4px}
+.score-num{font-family:var(--serif);font-size:56px;font-weight:700;line-height:1}
+.score-num small{font-size:20px;opacity:.4;font-weight:400}
+.score-badge{display:inline-block;margin-top:8px;font-size:12px;padding:4px 12px;border-radius:99px;background:rgba(61,184,138,.2);color:#6fdfb8}
+
+/* Axis bars in hero */
+.axis-section{margin-top:20px}
+.axis-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.axis-label{font-size:12px;min-width:48px;opacity:.7}
+.axis-track{flex:1;height:8px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden}
+.axis-fill{height:100%;border-radius:99px;transition:width .6s ease}
+.axis-fill.g{background:linear-gradient(90deg,#3db88a,#2e7b64)}
+.axis-fill.o{background:linear-gradient(90deg,#e88a52,#c45d2e)}
+.axis-num{font-family:var(--serif);font-size:14px;min-width:28px;text-align:right}
+
+/* Score breakdown (text only, no pie chart) */
+.score-detail{margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1)}
+.score-detail-toggle{font-size:12px;opacity:.5;cursor:pointer;user-select:none}
+.score-detail-toggle:hover{opacity:.8}
+.score-detail-body{display:none;margin-top:10px}
+.score-detail-body.open{display:block}
+.sd-row{display:flex;justify-content:space-between;font-size:12px;padding:3px 0;opacity:.7}
+.sd-row .sd-name{flex:1}
+.sd-row .sd-weight{min-width:48px;text-align:right;opacity:.5}
+.sd-row .sd-val{min-width:36px;text-align:right;font-family:var(--serif)}
+
+/* ── KPI Row ── */
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--paper);border-radius:var(--rm);padding:16px;box-shadow:var(--shadow);position:relative}
+.kpi .kpi-axis{position:absolute;top:10px;right:10px;font-size:9px;font-weight:700;letter-spacing:.6px;padding:2px 7px;border-radius:99px}
+.kpi-axis.r{background:var(--green-light);color:var(--green)}
+.kpi-axis.o{background:var(--orange-light);color:var(--orange)}
+.kpi .kpi-title{font-size:12px;color:var(--muted);font-weight:600}
+.kpi .kpi-val{font-family:var(--serif);font-size:26px;margin-top:4px}
+.kpi .kpi-delta{font-size:12px;margin-top:2px}
+.kpi-delta.up{color:var(--green)}.kpi-delta.dn{color:#b85450}.kpi-delta.flat{color:var(--muted)}
+
+/* ── Panel ── */
+.panel{background:var(--paper);border-radius:var(--rx);padding:28px;box-shadow:var(--shadow);margin-bottom:16px}
+.panel h2{font-size:18px;font-weight:700;margin-bottom:4px}
+.panel .sub{color:var(--muted);font-size:13px;line-height:1.7;margin-bottom:16px}
+
+/* Trend controls */
+.trend-controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.trend-controls select{font-size:13px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--paper)}
+.trend-controls .gran{display:inline-flex;border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.trend-controls .gbtn{border:0;background:transparent;padding:5px 12px;font-size:12px;cursor:pointer;font-weight:600;color:var(--muted)}
+.trend-controls .gbtn.on{background:var(--ink);color:#fff}
+
+.chart-wrap{height:280px;position:relative}
+.trend-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.trend-stat .ts-label{font-size:11px;color:var(--muted)}
+.trend-stat .ts-val{font-family:var(--serif);font-size:18px;margin-top:2px}
+.trend-stat .ts-note{font-size:11px;color:var(--muted);margin-top:1px}
+
+/* ── Insight cards ── */
+.insight-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+.insight{border-radius:var(--rm);padding:18px;font-size:14px;line-height:1.75}
+.insight .i-tag{font-size:11px;font-weight:700;letter-spacing:.4px;opacity:.65;margin-bottom:6px}
+.insight.warm{background:var(--orange-light)}.insight.mint{background:var(--green-light)}.insight.blue{background:var(--blue-light)}
+
+/* ── Actions ── */
+.action-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.action{border-radius:var(--rm);padding:18px}
+.action h3{font-size:14px;font-weight:700;margin-bottom:10px}
+.action ul{margin:0;padding:0 0 0 18px;font-size:13px;line-height:1.8}
+.action.keep{background:var(--green-light)}.action.fix{background:var(--orange-light)}.action.try{background:var(--blue-light)}
+
+/* ── Footer signature ── */
+.global-footer{text-align:center;padding:32px 0 16px;font-size:13px;color:var(--muted)}
+.global-footer a{color:var(--muted);text-decoration:none}
+.global-footer a:hover{color:var(--ink)}
+
+/* ── Share Page ── */
+.share-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:flex;align-items:center;justify-content:center}
+.share-overlay.hidden{display:none}
+.share-card{width:375px;min-height:520px;border-radius:24px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.share-top{flex:1;padding:36px 28px 24px;display:flex;flex-direction:column;justify-content:center}
+.share-bottom{padding:20px 28px 28px}
+.share-persona{font-family:var(--serif);font-size:28px;font-weight:700;margin-bottom:4px}
+.share-tagline{font-size:14px;opacity:.8;margin-bottom:20px}
+.share-stats{display:flex;gap:16px;margin-bottom:16px}
+.share-stat{text-align:center}
+.share-stat .ss-num{font-family:var(--serif);font-size:28px;font-weight:700}
+.share-stat .ss-label{font-size:11px;opacity:.6;margin-top:2px}
+.share-highlights{font-size:13px;line-height:1.8;opacity:.85}
+.share-highlights li{margin-bottom:4px;list-style:none}
+.share-highlights li::before{content:"✦ ";opacity:.5}
+.share-footer{display:flex;justify-content:space-between;align-items:center;font-size:11px;opacity:.5}
+.share-footer .sf-brand{font-weight:600}
+.share-close{position:absolute;top:16px;right:16px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.share-btn{margin-top:16px;text-align:center}
+.share-btn button{border:0;border-radius:99px;padding:10px 28px;font-size:13px;font-weight:600;cursor:pointer;background:rgba(255,255,255,.12);color:#fff;transition:.2s}
+.share-btn button:hover{background:rgba(255,255,255,.2)}
+
+.btn-share-trigger{border:0;border-radius:99px;padding:10px 24px;font-size:13px;font-weight:600;cursor:pointer;background:var(--ink);color:#fff;transition:.2s;margin-top:12px}
+.btn-share-trigger:hover{opacity:.85}
+
+/* Responsive */
+@media(max-width:700px){
+  .hero-inner{flex-direction:column}
+  .score-card{min-width:auto}
+  .insight-grid,.action-grid{grid-template-columns:1fr}
+  .trend-stats{grid-template-columns:1fr 1fr}
+  .share-card{width:90vw}
+}
+</style>
+</head>
+<body>
+
+<!-- Upload Overlay -->
+<div class="overlay" id="overlay">
+  <div class="upload-box">
+    <h1>把数据变成你看得懂的健康洞察</h1>
+    <div class="desc">
+      我们会为你制作一个综合分析仪表盘，然后给你深度解读，包括数据里隐藏的模式、趋势和关联：<em>恢复够不够、输出强不强、身体在变年轻还是在加速消耗。</em>这不是苹果健康会直接告诉你的。
+    </div>
+    <div class="profile-row">
+      <div>
+        <label>出生年份</label><br/>
+        <input type="number" id="birthYear" value="1994" min="1940" max="2010"/>
+      </div>
+      <div>
+        <label>性别</label><br/>
+        <select id="gender">
+          <option value="female" selected>女</option>
+          <option value="male">男</option>
+        </select>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" id="btnDemo">用示例数据体验</button>
+      <button class="btn-ghost" id="btnUpload">上传 CSV</button>
+    </div>
+    <input type="file" id="fileInput" accept=".csv,.json"/>
+    <div class="upload-hint">Apple Health 日汇总 CSV · 浏览器本地处理 · 数据不离开你的设备</div>
+  </div>
+</div>
+
+<!-- Share Overlay -->
+<div class="share-overlay hidden" id="shareOverlay">
+  <div class="share-card" id="shareCard">
+    <div class="share-top" id="shareTop">
+      <div class="share-persona" id="sharePersona">均衡守护者</div>
+      <div class="share-tagline" id="shareTagline">恢复与行动的双轴平衡</div>
+      <div class="share-stats" id="shareStats"></div>
+      <ul class="share-highlights" id="shareHighlights"></ul>
+    </div>
+    <div class="share-bottom" id="shareBottom">
+      <div class="share-footer">
+        <span class="sf-brand">健康面板洞察</span>
+        <span>by <a href="https://xhslink.com/m/2WD4NkxZgNN" target="_blank" style="color:inherit">@一龙小包子</a></span>
+      </div>
+    </div>
+    <button class="share-close" id="shareClose">×</button>
+  </div>
+</div>
+
+<!-- Main Page -->
+<div class="page" id="mainPage" style="display:none">
+
+  <!-- Hero -->
+  <section class="hero" id="hero">
+    <div class="hero-inner">
+      <div class="hero-left">
+        <div class="eyebrow">HEALTH INSIGHTS</div>
+        <h2 id="heroTitle">你的健康趋势</h2>
+        <div class="intro" id="heroIntro">正在加载...</div>
+        <div class="meta-tags" id="metaTags"></div>
+      </div>
+      <div class="score-card">
+        <div class="score-label">综合评估</div>
+        <div class="score-num"><span id="scoreVal">--</span><small>/100</small></div>
+        <div class="score-badge" id="scoreBadge">趋势评估中</div>
+        <div class="axis-section">
+          <div class="axis-row">
+            <span class="axis-label" style="color:#6fdfb8">恢复力</span>
+            <div class="axis-track"><div class="axis-fill g" id="rBar" style="width:0%"></div></div>
+            <span class="axis-num" id="rNum">-</span>
+          </div>
+          <div class="axis-row">
+            <span class="axis-label" style="color:#e8a87c">行动力</span>
+            <div class="axis-track"><div class="axis-fill o" id="oBar" style="width:0%"></div></div>
+            <span class="axis-num" id="oNum">-</span>
+          </div>
+        </div>
+        <div class="score-detail">
+          <div class="score-detail-toggle" id="sdToggle">分数组成 ▸</div>
+          <div class="score-detail-body" id="sdBody"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- KPI Row -->
+  <section class="kpi-row" id="kpiRow"></section>
+
+  <!-- Trend Panel -->
+  <section class="panel" id="trendPanel">
+    <h2>趋势一览</h2>
+    <div class="sub">选一个指标，看它随时间怎么变化。</div>
+    <div class="trend-controls">
+      <select id="metricSelect"></select>
+      <div class="gran" id="granSwitch">
+        <button class="gbtn" data-g="day">日</button>
+        <button class="gbtn" data-g="week">周</button>
+        <button class="gbtn on" data-g="month">月</button>
+      </div>
+    </div>
+    <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+    <div class="trend-stats">
+      <div class="trend-stat"><div class="ts-label">窗口均值</div><div class="ts-val" id="tsNow">-</div></div>
+      <div class="trend-stat"><div class="ts-label">较上期变化</div><div class="ts-val" id="tsDelta">-</div></div>
+      <div class="trend-stat"><div class="ts-label" id="tsBestLabel">阶段最佳</div><div class="ts-val" id="tsBest">-</div></div>
+      <div class="trend-stat"><div class="ts-label">数据覆盖</div><div class="ts-val" id="tsCov">-</div></div>
+    </div>
+  </section>
+
+  <!-- Insights -->
+  <section class="insight-grid" id="insightGrid"></section>
+
+  <!-- Actions -->
+  <section class="panel">
+    <h2>接下来两周</h2>
+    <div class="sub">三栏建议，优先级从左到右。</div>
+    <div class="action-grid" id="actionGrid"></div>
+  </section>
+
+  <!-- Share trigger -->
+  <div style="text-align:center;margin:20px 0">
+    <button class="btn-share-trigger" id="btnShare">生成分享卡片</button>
+  </div>
+
+  <!-- Global footer / signature -->
+  <footer class="global-footer">
+    <a href="https://xhslink.com/m/2WD4NkxZgNN" target="_blank">by @一龙小包子</a>
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+// ═══ State ═══
+let DATA=[], PROFILE={birthYear:1994,gender:'female'}, trendChart=null;
+
+// ═══ Demo Data Generator ═══
+function generateDemo(){
+  const now=new Date(), rows=[];
+  for(let i=365;i>=0;i--){
+    const d=new Date(now); d.setDate(d.getDate()-i);
+    const ds=d.toISOString().slice(0,10);
+    const season=Math.sin((d.getMonth()+1)/12*Math.PI*2);
+    const weekday=d.getDay();
+    const isWeekend=weekday===0||weekday===6;
+    // Slightly improving trend over the year
+    const trend=i/365; // 1 at start, 0 at now
+    rows.push({
+      date:ds,
+      steps:Math.round(8000+4000*Math.random()+1500*season+(isWeekend?-1500:800)-trend*1000),
+      rhr:Math.round(58+8*Math.random()-2*season+trend*4),
+      hrv:Math.round(35+20*Math.random()+5*season-trend*5),
+      sleep:+(5.5+2.5*Math.random()+0.5*season-trend*0.3).toFixed(1),
+      exercise:Math.round(30+60*Math.random()+15*season+(isWeekend?20:-10)),
+      active_cal:Math.round(180+200*Math.random()+50*season),
+      spo2:+(96+3*Math.random()+0.5*season).toFixed(1)
+    });
+  }
+  return rows;
+}
+
+// ═══ Metric definitions ═══
+const METRICS={
+  steps:{name:'每日步数',unit:'步',axis:'o',higher_better:true,ref_f:{age30:8200,age40:7500,age50:6800},ref_m:{age30:9500,age40:8800,age50:7900}},
+  rhr:{name:'静息心率',unit:'bpm',axis:'r',higher_better:false,ref_f:{age30:65,age40:68,age50:70},ref_m:{age30:62,age40:65,age50:68}},
+  hrv:{name:'心率变异性',unit:'ms',axis:'r',higher_better:true,ref_f:{age30:42,age40:35,age50:28},ref_m:{age30:45,age40:38,age50:30}},
+  sleep:{name:'睡眠时长',unit:'小时',axis:'r',higher_better:true,ref_f:{age30:7.2,age40:7.0,age50:6.8},ref_m:{age30:7.0,age40:6.8,age50:6.5}},
+  exercise:{name:'运动时长',unit:'分钟',axis:'o',higher_better:true,ref_f:{age30:45,age40:40,age50:35},ref_m:{age30:50,age40:45,age50:40}},
+  active_cal:{name:'活动消耗',unit:'kcal',axis:'o',higher_better:true,ref_f:{age30:280,age40:250,age50:220},ref_m:{age30:350,age40:310,age50:270}},
+  spo2:{name:'血氧饱和度',unit:'%',axis:'r',higher_better:true,ref_f:{age30:97.5,age40:97,age50:96.5},ref_m:{age30:97.5,age40:97,age50:96.5}}
+};
+
+function getRef(metric){
+  const m=METRICS[metric]; if(!m) return null;
+  const age=new Date().getFullYear()-PROFILE.birthYear;
+  const bucket=age<35?'age30':age<45?'age40':'age50';
+  const table=PROFILE.gender==='female'?m.ref_f:m.ref_m;
+  return table[bucket];
+}
+
+function getRefLabel(){
+  const age=new Date().getFullYear()-PROFILE.birthYear;
+  const bucket=age<35?'30':age<45?'40':'50';
+  return `${bucket}岁${PROFILE.gender==='female'?'女':'男'}性参考`;
+}
+
+// ═══ Aggregation ═══
+function agg(data,key,gran){
+  const map=new Map();
+  data.forEach(r=>{
+    let gk;
+    if(gran==='day') gk=r.date;
+    else if(gran==='week'){
+      const d=new Date(r.date);
+      const mon=new Date(d); mon.setDate(d.getDate()-(d.getDay()||7)+1);
+      gk=mon.toISOString().slice(0,10);
+    } else {
+      gk=r.date.slice(0,7);
+    }
+    if(!map.has(gk)) map.set(gk,[]);
+    if(r[key]!=null) map.get(gk).push(r[key]);
+  });
+  const out=[];
+  map.forEach((vals,gk)=>{
+    if(vals.length>0) out.push({label:gk,value:+(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1)});
+  });
+  return out.sort((a,b)=>a.label.localeCompare(b.label));
+}
+
+// ═══ Scoring ═══
+function computeScores(data){
+  const recent=data.slice(-30);
+  if(recent.length===0) return {total:0,r:0,o:0,components:[]};
+
+  const components=[];
+  function score(key){
+    const m=METRICS[key]; if(!m) return 50;
+    const vals=recent.map(r=>r[key]).filter(v=>v!=null);
+    if(vals.length===0) return 50;
+    const avg=vals.reduce((a,b)=>a+b,0)/vals.length;
+    const ref=getRef(key); if(!ref) return 50;
+    let pct;
+    if(m.higher_better){
+      pct=Math.min(avg/ref,1.5)/1.5*100;
+    } else {
+      pct=Math.min(ref/avg,1.5)/1.5*100;
+    }
+    // Encouraging transform: floor at 45, ceiling at 98
+    const encouraged=45+pct/100*53;
+    components.push({name:m.name,axis:m.axis,raw:Math.round(pct),score:Math.round(encouraged)});
+    return encouraged;
+  }
+
+  const rKeys=['rhr','hrv','sleep','spo2'];
+  const oKeys=['steps','exercise','active_cal'];
+  let rTotal=0,rCount=0,oTotal=0,oCount=0;
+  rKeys.forEach(k=>{const s=score(k);rTotal+=s;rCount++});
+  oKeys.forEach(k=>{const s=score(k);oTotal+=s;oCount++});
+
+  const r=Math.round(rTotal/rCount);
+  const o=Math.round(oTotal/oCount);
+  const total=Math.round(r*0.5+o*0.5);
+  return {total,r,o,components};
+}
+
+// ═══ Persona ═══
+function getPersona(r,o){
+  if(r>=70&&o>=70) return {name:'均衡守护者',en:'The Guardian',tag:'恢复与行动同步走强',color:'#2e7b64',bg:'linear-gradient(135deg,#1a3a2e,#2e7b64)'};
+  if(r<70&&o>=70) return {name:'行动先锋',en:'The Mover',tag:'行动力领先，恢复是下一个突破口',color:'#c45d2e',bg:'linear-gradient(135deg,#3a1e12,#c45d2e)'};
+  if(r>=70&&o<70) return {name:'蓄势夜行者',en:'The Recharger',tag:'恢复充沛，等一个触发点',color:'#3b5ea8',bg:'linear-gradient(135deg,#1a2440,#3b5ea8)'};
+  return {name:'起步探索者',en:'The Explorer',tag:'每走一步，回报率都是最高的',color:'#8b6fb0',bg:'linear-gradient(135deg,#2a1f3a,#8b6fb0)'};
+}
+
+// ═══ Build Share Page ═══
+function buildShare(scores){
+  const p=getPersona(scores.r,scores.o);
+  const card=document.getElementById('shareCard');
+  const top=document.getElementById('shareTop');
+  const bottom=document.getElementById('shareBottom');
+  top.style.background=p.bg;
+  top.style.color='#fff';
+  bottom.style.background=p.bg.replace('135deg','160deg');
+  bottom.style.color='#fff';
+
+  document.getElementById('sharePersona').textContent=p.name;
+  document.getElementById('shareTagline').textContent=p.tag;
+
+  // Stats: only show positive metrics, no actual age
+  const statsEl=document.getElementById('shareStats');
+  statsEl.innerHTML='';
+  const recent=DATA.slice(-30);
+  const avgSteps=Math.round(recent.reduce((a,r)=>a+r.steps,0)/recent.length);
+  const avgExercise=Math.round(recent.reduce((a,r)=>a+r.exercise,0)/recent.length);
+  const avgSleep=+(recent.reduce((a,r)=>a+r.sleep,0)/recent.length).toFixed(1);
+
+  [{num:avgSteps,label:'日均步数'},{num:avgExercise+'min',label:'日均运动'},{num:avgSleep+'h',label:'日均睡眠'}].forEach(s=>{
+    const div=document.createElement('div');
+    div.className='share-stat';
+    div.innerHTML=`<div class="ss-num">${s.num}</div><div class="ss-label">${s.label}</div>`;
+    statsEl.appendChild(div);
+  });
+
+  // Highlights: only positive things
+  const hlEl=document.getElementById('shareHighlights');
+  hlEl.innerHTML='';
+  const highlights=[];
+  if(scores.r>=70) highlights.push('恢复力评估优秀，身体修复机制运转良好');
+  if(scores.o>=70) highlights.push('行动力评估优秀，运动习惯稳定');
+  if(avgSteps>10000) highlights.push('日均步数破万，活动量充沛');
+  if(avgSleep>=7) highlights.push('平均睡眠达标，夜间修复有保障');
+  if(avgExercise>60) highlights.push('每天超过60分钟运动，持续投入中');
+  // Always show at least 2 highlights
+  if(highlights.length<2){
+    highlights.push('持续记录健康数据中，好习惯正在积累');
+    highlights.push('每一天的数据都是给未来自己的增援');
+  }
+  highlights.slice(0,4).forEach(h=>{
+    const li=document.createElement('li');
+    li.textContent=h;
+    hlEl.appendChild(li);
+  });
+}
+
+// ═══ Build Dashboard ═══
+function build(data){
+  DATA=data;
+  document.getElementById('overlay').classList.add('hidden');
+  document.getElementById('mainPage').style.display='block';
+
+  const scores=computeScores(data);
+  const persona=getPersona(scores.r,scores.o);
+  const recent=data.slice(-30);
+  const totalDays=data.length;
+  const firstDate=data[0].date;
+  const lastDate=data[data.length-1].date;
+
+  // Hero
+  document.getElementById('heroTitle').textContent='你的健康趋势';
+  document.getElementById('heroIntro').textContent=`过去 ${Math.min(30,recent.length)} 天的综合评估。涵盖 ${totalDays} 天记录数据。`;
+  const metaTags=document.getElementById('metaTags');
+  metaTags.innerHTML=[`${firstDate} 至 ${lastDate}`,`共 ${totalDays} 天`,getRefLabel()].map(t=>`<span class="meta-tag">${t}</span>`).join('');
+
+  // Score
+  document.getElementById('scoreVal').textContent=scores.total;
+  const badge=scores.total>=80?'状态良好':scores.total>=65?'稳步积累':'回调修整';
+  document.getElementById('scoreBadge').textContent=badge;
+  document.getElementById('rBar').style.width=scores.r+'%';
+  document.getElementById('oBar').style.width=scores.o+'%';
+  document.getElementById('rNum').textContent=scores.r;
+  document.getElementById('oNum').textContent=scores.o;
+
+  // Score detail (text list, no pie chart)
+  const sdBody=document.getElementById('sdBody');
+  sdBody.innerHTML='';
+  const rComps=scores.components.filter(c=>c.axis==='r');
+  const oComps=scores.components.filter(c=>c.axis==='o');
+  function addSdSection(label,comps,color){
+    const h=document.createElement('div');
+    h.style.cssText=`font-size:11px;font-weight:700;opacity:.5;margin:8px 0 4px;color:${color}`;
+    h.textContent=label;
+    sdBody.appendChild(h);
+    comps.forEach(c=>{
+      const row=document.createElement('div');
+      row.className='sd-row';
+      row.innerHTML=`<span class="sd-name">${c.name}</span><span class="sd-weight">权重 均分</span><span class="sd-val">${c.score}</span>`;
+      sdBody.appendChild(row);
+    });
+  }
+  addSdSection('恢复力指标（占50%）',rComps,'#6fdfb8');
+  addSdSection('行动力指标（占50%）',oComps,'#e8a87c');
+
+  document.getElementById('sdToggle').onclick=function(){
+    const body=document.getElementById('sdBody');
+    body.classList.toggle('open');
+    this.textContent=body.classList.contains('open')?'分数组成 ▾':'分数组成 ▸';
+  };
+
+  // KPI Row
+  const kpiRow=document.getElementById('kpiRow');
+  kpiRow.innerHTML='';
+  const kpiKeys=['sleep','rhr','hrv','steps','exercise','active_cal'];
+  kpiKeys.forEach(key=>{
+    const m=METRICS[key];
+    const vals=recent.map(r=>r[key]).filter(v=>v!=null);
+    if(vals.length===0) return;
+    const avg=+(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1);
+    const prev=data.slice(-60,-30);
+    const prevVals=prev.map(r=>r[key]).filter(v=>v!=null);
+    const prevAvg=prevVals.length>0?+(prevVals.reduce((a,b)=>a+b,0)/prevVals.length).toFixed(1):null;
+    let deltaText='-',deltaClass='flat';
+    if(prevAvg!=null){
+      const diff=avg-prevAvg;
+      const pct=((diff/prevAvg)*100).toFixed(1);
+      const good=(m.higher_better&&diff>0)||(!m.higher_better&&diff<0);
+      deltaClass=Math.abs(diff)<0.5?'flat':good?'up':'dn';
+      deltaText=(diff>0?'+':'')+pct+'%';
+    }
+    const div=document.createElement('div');
+    div.className='kpi';
+    div.innerHTML=`
+      <span class="kpi-axis ${m.axis==='r'?'r':'o'}">${m.axis==='r'?'恢复':'行动'}</span>
+      <div class="kpi-title">${m.name}</div>
+      <div class="kpi-val">${avg} <span style="font-size:12px;color:var(--muted)">${m.unit}</span></div>
+      <div class="kpi-delta ${deltaClass}">${deltaText}</div>`;
+    kpiRow.appendChild(div);
+  });
+
+  // Trend chart
+  buildTrend(data);
+
+  // Insights
+  buildInsights(data,scores);
+
+  // Actions
+  buildActions(data,scores);
+
+  // Share
+  buildShare(scores);
+}
+
+// ═══ Trend Chart ═══
+function buildTrend(data){
+  const select=document.getElementById('metricSelect');
+  select.innerHTML='';
+  Object.keys(METRICS).forEach(k=>{
+    const opt=document.createElement('option');
+    opt.value=k;opt.textContent=METRICS[k].name;
+    select.appendChild(opt);
+  });
+
+  let currentGran='month';
+  function render(){
+    const key=select.value;
+    const m=METRICS[key];
+    const aggregated=agg(data,key,currentGran);
+    if(aggregated.length===0) return;
+
+    const labels=aggregated.map(a=>{
+      if(currentGran==='month') return a.label.slice(2); // "25-01"
+      if(currentGran==='week') return a.label.slice(5);
+      return a.label.slice(5);
+    });
+    const values=aggregated.map(a=>a.value);
+
+    // Reference baseline
+    const ref=getRef(key);
+
+    if(trendChart) trendChart.destroy();
+    const ctx=document.getElementById('trendChart').getContext('2d');
+
+    const datasets=[{
+      label:m.name,
+      data:values,
+      borderColor:m.axis==='r'?'#2e7b64':'#c45d2e',
+      backgroundColor:m.axis==='r'?'rgba(46,123,100,.08)':'rgba(196,93,46,.08)',
+      fill:true,
+      tension:.3,
+      pointRadius:currentGran==='day'?1:3,
+      borderWidth:2
+    }];
+
+    // Add reference line if available
+    if(ref){
+      datasets.push({
+        label:getRefLabel(),
+        data:Array(values.length).fill(ref),
+        borderColor:'rgba(120,120,120,.4)',
+        borderDash:[6,4],
+        borderWidth:1.5,
+        pointRadius:0,
+        fill:false
+      });
+    }
+
+    trendChart=new Chart(ctx,{
+      type:'line',
+      data:{labels,datasets},
+      options:{
+        responsive:true,maintainAspectRatio:false,
+        interaction:{mode:'index',intersect:false},
+        plugins:{
+          legend:{display:ref!=null,position:'bottom',labels:{font:{size:11},usePointStyle:true,padding:16}},
+          tooltip:{callbacks:{label:function(c){return c.dataset.label+': '+c.parsed.y+' '+m.unit}}}
+        },
+        scales:{
+          x:{grid:{display:false},ticks:{font:{size:10},maxTicksLimit:12}},
+          y:{grid:{color:'rgba(0,0,0,.04)'},ticks:{font:{size:10}}}
+        }
+      }
+    });
+
+    // Stats
+    const recent30=values.slice(-Math.min(30,values.length));
+    const avg=+(recent30.reduce((a,b)=>a+b,0)/recent30.length).toFixed(1);
+    document.getElementById('tsNow').textContent=avg+' '+m.unit;
+
+    const prev30=values.slice(-Math.min(60,values.length),-Math.min(30,values.length));
+    if(prev30.length>0){
+      const prevAvg=+(prev30.reduce((a,b)=>a+b,0)/prev30.length).toFixed(1);
+      const diff=+(avg-prevAvg).toFixed(1);
+      document.getElementById('tsDelta').textContent=(diff>0?'+':'')+diff+' '+m.unit;
+    } else {
+      document.getElementById('tsDelta').textContent='-';
+    }
+
+    // Best label and value
+    const bestLabel=document.getElementById('tsBestLabel');
+    if(m.higher_better){
+      bestLabel.textContent='阶段最佳';
+      document.getElementById('tsBest').textContent=Math.max(...values)+' '+m.unit;
+    } else {
+      bestLabel.textContent='阶段最佳（越低越好）';
+      document.getElementById('tsBest').textContent=Math.min(...values)+' '+m.unit;
+    }
+
+    const coverage=data.filter(r=>r[key]!=null).length;
+    document.getElementById('tsCov').textContent=Math.round(coverage/data.length*100)+'%';
+  }
+
+  select.onchange=render;
+  document.querySelectorAll('.gbtn').forEach(btn=>{
+    btn.onclick=function(){
+      document.querySelectorAll('.gbtn').forEach(b=>b.classList.remove('on'));
+      this.classList.add('on');
+      currentGran=this.dataset.g;
+      render();
+    };
+  });
+  render();
+}
+
+// ═══ Insights ═══
+function buildInsights(data,scores){
+  const grid=document.getElementById('insightGrid');
+  grid.innerHTML='';
+  const recent=data.slice(-30);
+  const avgSleep=+(recent.reduce((a,r)=>a+r.sleep,0)/recent.length).toFixed(1);
+  const avgSteps=Math.round(recent.reduce((a,r)=>a+r.steps,0)/recent.length);
+  const avgHRV=Math.round(recent.reduce((a,r)=>a+r.hrv,0)/recent.length);
+  const avgRHR=Math.round(recent.reduce((a,r)=>a+r.rhr,0)/recent.length);
+  const avgEx=Math.round(recent.reduce((a,r)=>a+r.exercise,0)/recent.length);
+
+  const insights=[];
+
+  // Sleep insight
+  if(avgSleep<7){
+    insights.push({tag:'你的睡眠',text:`近30天平均${avgSleep}小时，距离成人推荐的7小时有缺口。Walker的研究显示，6小时和7小时之间的差异对免疫和认知的影响远超直觉。睡眠可能是你目前回报率最高的投资方向。`,cls:'warm'});
+  } else {
+    insights.push({tag:'你的睡眠',text:`近30天平均${avgSleep}小时，达到了推荐标准。这为身体修复和记忆巩固提供了足够的窗口。如果能进一步稳定入睡时间，深睡比例还有提升空间。`,cls:'mint'});
+  }
+
+  // Movement pattern
+  const weekdaySteps=recent.filter((_,i)=>{const d=new Date(recent[i].date);return d.getDay()!==0&&d.getDay()!==6}).map(r=>r.steps);
+  const weekendSteps=recent.filter((_,i)=>{const d=new Date(recent[i].date);return d.getDay()===0||d.getDay()===6}).map(r=>r.steps);
+  const wdAvg=weekdaySteps.length?Math.round(weekdaySteps.reduce((a,b)=>a+b,0)/weekdaySteps.length):0;
+  const weAvg=weekendSteps.length?Math.round(weekendSteps.reduce((a,b)=>a+b,0)/weekendSteps.length):0;
+  if(wdAvg>weAvg*1.2){
+    insights.push({tag:'你的活动节奏',text:`工作日平均${wdAvg}步，周末${weAvg}步，落差约${Math.round((wdAvg-weAvg)/weAvg*100)}%。Lieberman在《锻炼》中指出，人类的身体为持续低强度活动而设计，周末的断崖式下降比总量不足更值得警惕。`,cls:'blue'});
+  } else {
+    insights.push({tag:'你的活动节奏',text:`工作日和周末的步数分布比较均匀，说明你的日常活动不是靠工作通勤撑起来的，是自主建立的习惯。这种稳定性比总量更有价值。`,cls:'mint'});
+  }
+
+  // HRV & Recovery
+  if(avgHRV<35){
+    insights.push({tag:'你的恢复信号',text:`HRV均值${avgHRV}ms，偏低。HRV反映的是自主神经系统在交感和副交感之间切换的灵活性。长期偏低可能意味着身体一直处于应激状态，修复窗口被压缩了。`,cls:'warm'});
+  } else {
+    insights.push({tag:'你的恢复信号',text:`HRV均值${avgHRV}ms，恢复弹性不错。这意味着你的自主神经系统能在压力和放松之间顺畅切换，身体有空间修复和适应。`,cls:'mint'});
+  }
+
+  // Exercise pattern
+  if(avgEx>60){
+    insights.push({tag:'你的运动投入',text:`日均${avgEx}分钟，远超WHO建议的每周150分钟。投入很大，关键问题是：恢复能不能跟上？Attia反复强调，训练的收益发生在恢复期。如果感觉疲劳累积，减量一周反而可能突破平台期。`,cls:'warm'});
+  } else {
+    insights.push({tag:'你的运动投入',text:`日均${avgEx}分钟，节奏稳健。维持这个频率，让每次运动都能被完整消化，比追求爆发式高强度更有长期价值。`,cls:'blue'});
+  }
+
+  insights.forEach(ins=>{
+    const div=document.createElement('div');
+    div.className='insight '+ins.cls;
+    div.innerHTML=`<div class="i-tag">${ins.tag}</div>${ins.text}`;
+    grid.appendChild(div);
+  });
+}
+
+// ═══ Actions ═══
+function buildActions(data,scores){
+  const grid=document.getElementById('actionGrid');
+  grid.innerHTML='';
+  const recent=data.slice(-30);
+  const avgSleep=+(recent.reduce((a,r)=>a+r.sleep,0)/recent.length).toFixed(1);
+  const avgEx=Math.round(recent.reduce((a,r)=>a+r.exercise,0)/recent.length);
+
+  const keep=[], fix=[], tryList=[];
+
+  if(scores.o>=70) keep.push('当前运动频率和强度都在好的区间，继续保持这个节奏');
+  if(scores.r>=70) keep.push('恢复指标整体健康，你的身体在有效利用休息时间');
+  if(keep.length===0) keep.push('你在持续记录数据，这件事本身就比99%的人领先一步');
+
+  if(avgSleep<7) fix.push(`睡眠时长从${avgSleep}小时向7小时靠拢。不需要一步到位，每周提前15分钟上床，4周就能多出一小时（Walker）`);
+  if(avgEx>80) fix.push('运动量偏高的日子之后，安排一个主动恢复日：30分钟以内的散步，心率不超过心率储备的50%');
+  if(fix.length===0) fix.push('目前没有急需修复的短板，保持现有节奏即可');
+
+  tryList.push('每周留一次 Zone 2 有氧，能说话但微微喘的强度，40分钟。这是线粒体健康的基础训练（Attia）');
+  tryList.push('连续记录两周入睡和起床时间，找到你自己的最佳睡眠窗口。每个人的生物钟不同，别套模板（Walker）');
+
+  function addCol(title,items,cls){
+    const div=document.createElement('div');
+    div.className='action '+cls;
+    div.innerHTML=`<h3>${title}</h3><ul>${items.map(i=>'<li>'+i+'</li>').join('')}</ul>`;
+    grid.appendChild(div);
+  }
+  addCol('继续做',keep,'keep');
+  addCol('优先改',fix,'fix');
+  addCol('可以试试',tryList,'try');
+}
+
+// ═══ Event Bindings ═══
+document.getElementById('btnDemo').onclick=function(){
+  PROFILE.birthYear=parseInt(document.getElementById('birthYear').value)||1994;
+  PROFILE.gender=document.getElementById('gender').value;
+  build(generateDemo());
+};
+
+document.getElementById('btnUpload').onclick=function(){
+  document.getElementById('fileInput').click();
+};
+
+document.getElementById('fileInput').onchange=function(e){
+  const file=e.target.files[0]; if(!file) return;
+  PROFILE.birthYear=parseInt(document.getElementById('birthYear').value)||1994;
+  PROFILE.gender=document.getElementById('gender').value;
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    try{
+      const text=ev.target.result;
+      const lines=text.trim().split('\n');
+      const headers=lines[0].split(',').map(h=>h.trim().toLowerCase());
+      const rows=[];
+      for(let i=1;i<lines.length;i++){
+        const vals=lines[i].split(',');
+        const row={};
+        headers.forEach((h,j)=>row[h]=vals[j]?.trim());
+        if(row.date){
+          rows.push({
+            date:row.date,
+            steps:parseFloat(row.steps)||0,
+            rhr:parseFloat(row.rhr||row.resting_heart_rate)||0,
+            hrv:parseFloat(row.hrv||row.heart_rate_variability)||0,
+            sleep:parseFloat(row.sleep||row.sleep_hours)||0,
+            exercise:parseFloat(row.exercise||row.exercise_minutes)||0,
+            active_cal:parseFloat(row.active_cal||row.active_calories)||0,
+            spo2:parseFloat(row.spo2||row.blood_oxygen)||0
+          });
+        }
+      }
+      if(rows.length>0) build(rows);
+      else alert('未能解析数据，请检查CSV格式');
+    }catch(err){alert('文件解析失败：'+err.message)}
+  };
+  reader.readAsText(file);
+};
+
+// Share
+document.getElementById('btnShare').onclick=function(){
+  document.getElementById('shareOverlay').classList.remove('hidden');
+};
+document.getElementById('shareClose').onclick=function(){
+  document.getElementById('shareOverlay').classList.add('hidden');
+};
+document.getElementById('shareOverlay').onclick=function(e){
+  if(e.target===this) this.classList.add('hidden');
+};
+
+})();
+</script>
+</body>
+</html>
