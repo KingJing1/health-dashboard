@@ -70,3 +70,58 @@ CSV 解析和可视化发生在浏览器本地。只要你不主动把页面部�
 ## License
 
 All Rights Reserved
+
+## What This Does
+
+`health-dashboard` is a local-first Apple Health dashboard that turns a daily summary CSV into trends, interpretation, and next-step suggestions.
+
+It is built for the case where raw health exports are technically available but still too dense to be actionable. The goal is not to replace Apple Health, but to make existing data easier to read and easier to act on.
+
+## Key Features
+
+- upload an Apple Health daily summary CSV
+- try the interface with built-in demo data
+- generate trend charts and key summary stats
+- surface insight cards and next-step suggestions
+- export a shareable summary card
+- keep parsing and visualization inside the browser
+
+## Installation
+
+No build step is required.
+
+- open `index.html` directly in a browser, or
+- serve the repository as a static site
+
+## Usage
+
+1. Open `index.html`
+2. Choose demo mode or upload your own CSV
+3. Review trends, highlights, and suggested actions
+4. Export the share card if needed
+
+## Architecture
+
+- `index.html` contains the full UI, parsing logic, chart rendering, and export flow
+- the app runs as a single static page with no backend requirement
+- CSV parsing and analysis happen locally in the browser
+
+## Philosophy
+
+This project is built on the belief that:
+
+1. Health data is only useful when it becomes readable feedback.
+2. A lighter local tool can be more practical than a heavier health platform.
+3. Interpretation and action matter more than raw numeric display.
+4. Personal health data should stay on-device by default.
+
+## Requirements
+
+- a modern desktop browser
+- an Apple Health daily summary CSV if you want to use your own data
+- static hosting only, if you choose to deploy it
+
+## Credits
+
+- Product, writing, and design direction by KingJing1
+- Public author profile: [@一龙小包子](https://x.com/KingJing001)
