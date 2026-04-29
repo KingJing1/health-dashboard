@@ -4,6 +4,10 @@ Turn an Apple Health daily-summary CSV into trends, interpretation, and a two-we
 
 导入数据，看见趋势，理解自己。
 
+![landing](./assets/readme1.png)
+![dashboard](./assets/readme2.png)
+![charts](./assets/readme3.png)
+
 ## What This Does
 
 **health-dashboard** reads a daily-summary CSV exported from Apple Health and renders a single-page panel: a composite score, recovery vs. output balance, sleep × resting-heart-rate scatter, multi-metric correlations, and concrete two-week suggestions. Everything happens in your browser. No backend, no account, no upload.
@@ -47,7 +51,8 @@ Tip: if you've never seen your own data charted past Apple's 30-day window, run 
 
 ```
 health-dashboard/
-├── index.html    # the entire app — HTML, CSS, JS in one file
+├── index.html         # the entire app — HTML, CSS, JS in one file
+├── assets/            # README screenshots
 ├── README.md
 ├── LICENSE
 └── .gitignore
