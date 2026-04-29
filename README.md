@@ -1,127 +1,69 @@
 # health-dashboard
 
-> 一个本地优先的 Apple Health 看板，把日汇总 CSV 变成趋势、洞察和下一步建议
+Turn an Apple Health daily-summary CSV into trends, interpretation, and a two-week prescription — single-file, browser-local, no upload.
 
-在线体验：暂未公开
-
-## 这是什么
-
-Apple Health 原始导出能看，但不够直观，也不容易转化成行动。这个项目把日汇总 CSV 直接留在浏览器里处理，先给趋势，再给解读，最后给建议，让健康数据从“记录”变成“反馈”。
-
-## 能做什么
-
-- 用示例数据直接体验页面
-- 上传 Apple Health 日汇总 CSV
-- 生成趋势图和关键统计
-- 输出多张健康洞察卡和行动建议
-- 生成分享卡片
-- 浏览器本地处理，数据不离开你的设备
-
-## 为什么做这个
-
-很多健康数据工具要么过于原始，只是把数字摊开；要么过于复杂，需要额外注册、同步和上传。这个项目想做的是更轻的一层：不改变你的数据来源，只把已有数据翻译成更容易理解、也更容易执行的反馈。
-
-## 页面里有什么
-
-- 上传入口和示例数据模式
-- 多指标趋势图和阶段统计
-- 自动生成的洞察卡片
-- 三栏行动建议
-- 分享卡片导出
-- 单文件静态页面，无构建步骤
-
-## 本地打开
-
-这是一个纯静态页面，直接用浏览器打开 `index.html` 即可。
-
-```bash
-open index.html
-```
-
-如果你更想通过本地服务访问，也可以：
-
-```bash
-python3 -m http.server 8000
-```
-
-然后访问 <http://localhost:8000>
-
-## 部署
-
-这个项目没有构建依赖，可以直接把仓库作为静态站点导入 Vercel，或直接部署根目录下的 `index.html`。
-
-## 隐私
-
-CSV 解析和可视化发生在浏览器本地。只要你不主动把页面部署成带后端的服务，数据就不会离开你的设备。
-
-## 文件
-
-- `index.html`：页面源码
-- `README.md`：项目说明
-- `LICENSE`：版权与使用限制说明
-- `.gitignore`：忽略本地系统文件
-
-## 版权说明
-
-版权所有 © 2026 KingJing1 ([@一龙小包子](https://x.com/KingJing001))。保留所有权利。
-
-本仓库代码与设计仅供查看与学习参考。未经作者事先书面许可，不得复制、修改、再发布、商用、镜像部署，或用于创建实质相似的衍生作品。
-
-## License
-
-All Rights Reserved
+导入数据，看见趋势，理解自己。
 
 ## What This Does
 
-`health-dashboard` is a local-first Apple Health dashboard that turns a daily summary CSV into trends, interpretation, and next-step suggestions.
+**health-dashboard** reads a daily-summary CSV exported from Apple Health and renders a single-page panel: a composite score, recovery vs. output balance, sleep × resting-heart-rate scatter, multi-metric correlations, and concrete two-week suggestions. Everything happens in your browser. No backend, no account, no upload.
 
-It is built for the case where raw health exports are technically available but still too dense to be actionable. The goal is not to replace Apple Health, but to make existing data easier to read and easier to act on.
+It exists because raw Apple Health data is technically available but rarely actionable. The native app shows numbers; this one shows what the numbers mean — whether you're recovering enough, whether your output is real or compensatory, whether your body is trending younger or quietly aging faster.
 
-## Key Features
-
-- upload an Apple Health daily summary CSV
-- try the interface with built-in demo data
-- generate trend charts and key summary stats
-- surface insight cards and next-step suggestions
-- export a shareable summary card
-- keep parsing and visualization inside the browser
+### Key Features
+- **Composite score** — recovery and output blended on a 0–100 scale, weighted from Walker, Attia, WHO movement guidelines, and the Whoop Healthspan paper
+- **Recovery × output map** — every day is a dot, upper-right is the destination
+- **Sleep regression** — sleep duration vs. resting heart rate, with the recommended 7–9h band drawn in
+- **Centenarian Decathlon view** — VO2 Max, strength reserves, bone density, balance, projected against your last decade of life
+- **Two-week prescription** — small adjustments you can actually keep, instead of three-day overhauls
+- **Shareable snapshot** — a one-card export, with or without your numbers
+- **Local-only** — CSV parsed in the browser via FileReader. No `fetch`, no server, no telemetry.
 
 ## Installation
 
-No build step is required.
+Open `index.html` in a browser. That's it.
 
-- open `index.html` directly in a browser, or
-- serve the repository as a static site
+```bash
+open index.html
+# or, if you prefer a local server
+python3 -m http.server 8000
+```
 
 ## Usage
 
-1. Open `index.html`
-2. Choose demo mode or upload your own CSV
-3. Review trends, highlights, and suggested actions
-4. Export the share card if needed
+The landing page offers three paths:
 
-## Architecture
+| Path | What you do |
+|---|---|
+| Demo | Click **用示例数据体验** — see every feature with synthetic data |
+| AI conversion | Export the Apple Health ZIP from your iPhone, hand it to Claude or ChatGPT with the bundled prompt, get a CSV back |
+| Direct CSV | Use Health Auto Export (iOS) and upload the file directly |
 
-- `index.html` contains the full UI, parsing logic, chart rendering, and export flow
-- the app runs as a single static page with no backend requirement
-- CSV parsing and analysis happen locally in the browser
+Expected CSV columns: `date, steps, sleep_h, rhr, active_kcal, exercise_min, stand_h, hrv, vo2max`. Missing values are fine — leave them blank.
+
+Tip: if you've never seen your own data charted past Apple's 30-day window, run a full year. The annual view is where the stories actually appear.
+
+## Files
+
+```
+health-dashboard/
+├── index.html    # the entire app — HTML, CSS, JS in one file
+├── README.md
+├── LICENSE
+└── .gitignore
+```
 
 ## Philosophy
 
-This project is built on the belief that:
+1. **Data should translate into agency, not anxiety** — a dashboard that only shows numbers is a stricter version of the original problem. This one tries to end on a recommendation, not a chart.
+2. **Healthspan over lifespan** — the goal isn't to live longer, it's to still be capable at 80. Attia's Centenarian Decathlon framing is built into the panel because it changes which numbers matter.
+3. **Local by default** — health data is the most sensitive data most people own. A useful tool should be answerable to that fact, not just compliant with it.
+4. **Small enough to keep** — the prescriptions are deliberately modest. A two-week change you actually finish beats a three-day overhaul that collapses.
 
-1. Health data is only useful when it becomes readable feedback.
-2. A lighter local tool can be more practical than a heavier health platform.
-3. Interpretation and action matter more than raw numeric display.
-4. Personal health data should stay on-device by default.
+## License
 
-## Requirements
+All Rights Reserved — view and study the source freely; redistribution, modification, mirror deployment, or substantially-similar derivative work requires written permission from the author.
 
-- a modern desktop browser
-- an Apple Health daily summary CSV if you want to use your own data
-- static hosting only, if you choose to deploy it
+## Author
 
-## Credits
-
-- Product, writing, and design direction by KingJing1
-- Public author profile: [@一龙小包子](https://x.com/KingJing001)
+[@一龙小包子](https://x.com/KingJing001) · 关心 AI，更关心人类
